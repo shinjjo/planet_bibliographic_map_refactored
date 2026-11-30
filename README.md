@@ -2,7 +2,7 @@
 
 행성(화성·수성·달·금성) 표면 지명(feature)을 **폴리곤 지도**로 시각화하고, 각 지명과 연관된 **논문·인용 통계(geo-bibliometrics)**를 함께 탐색하는 웹 애플리케이션.
 
-**🔗 Live:** https://planet-bibliographic-map-refactored-khaki.vercel.app
+**🔗 Live:** https://planet-bibliographic-map.vercel.app
 
 2018년 석사논문(*Web-mapping and Geo-bibliometrics of Features on Planetary Objects*, Jacobs University Bremen)의 레거시 스택(정적 HTML + GeoServer)을 **Next.js + Postgres/PostGIS**로 리팩터링하고, 데이터를 2025년 기준으로 재수집해 클라우드에 배포한 프로젝트입니다.
 
