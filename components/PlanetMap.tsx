@@ -271,7 +271,7 @@ export default function PlanetMap({ config }: { config: PlanetConfig }) {
           ))}
         </ul>
         <div className="mt-1 border-t border-neutral-700 pt-1 text-[10px] text-neutral-400">
-          줌인 시 실제 범위 표시
+          Zoom in for actual extents
         </div>
       </div>
       {featureId && (
