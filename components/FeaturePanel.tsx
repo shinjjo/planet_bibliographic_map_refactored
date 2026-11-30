@@ -30,13 +30,13 @@ export default function FeaturePanel({
   const [stats, setStats] = useState<Stats | null>(null);
   const [papers, setPapers] = useState<Paper[]>([]);
   const [loading, setLoading] = useState(true);
-  // Year selected by clicking a bar → filters the publication list.
-  const [selectedYear, setSelectedYear] = useState<string | null>(null);
+  // Years selected by clicking bars → filters the publication list (multi-select).
+  const [selectedYears, setSelectedYears] = useState<Set<string>>(new Set());
 
   useEffect(() => {
     let active = true;
     setLoading(true);
-    setSelectedYear(null); // reset filter when switching feature
+    setSelectedYears(new Set()); // reset filter when switching feature
     Promise.all([
       fetch(`/api/${planet}/features/${feature.id}/stats`).then((r) => r.json()),
       fetch(`/api/${planet}/features/${feature.id}/papers`).then((r) => r.json()),
@@ -54,13 +54,27 @@ export default function FeaturePanel({
 
   const maxPapers = stats ? Math.max(1, ...stats.papers) : 1;
 
+  const toggleYear = (y: string) =>
+    setSelectedYears((prev) => {
+      const next = new Set(prev);
+      if (next.has(y)) next.delete(y);
+      else next.add(y);
+      return next;
+    });
+
   const shownPapers = useMemo(
     () =>
-      selectedYear
-        ? papers.filter((p) => p.year != null && String(p.year) === selectedYear)
-        : papers,
-    [papers, selectedYear]
+      selectedYears.size === 0
+        ? papers
+        : papers.filter((p) => p.year != null && selectedYears.has(String(p.year))),
+    [papers, selectedYears]
   );
+
+  const filterLabel = useMemo(() => {
+    if (selectedYears.size === 0) return "";
+    const ys = [...selectedYears].sort();
+    return ys.length <= 3 ? ys.join(", ") : `${ys.length} years`;
+  }, [selectedYears]);
 
   return (
     <aside className="absolute right-0 top-0 z-10 flex h-full w-full max-w-md flex-col gap-4 overflow-y-auto border-l border-neutral-800 bg-neutral-950/95 p-5 text-neutral-200 backdrop-blur">
@@ -99,16 +113,17 @@ export default function FeaturePanel({
           {stats.years.length > 0 ? (
             <>
               <p className="mb-1 text-[11px] text-neutral-500">
-                Click a year to filter publications
+                Click years to filter publications (multi-select)
               </p>
               <div className="space-y-0.5">
                 {stats.years.map((y, i) => {
-                  const active = selectedYear === y;
+                  const active = selectedYears.has(y);
                   return (
                     <button
                       key={y}
                       type="button"
-                      onClick={() => setSelectedYear(active ? null : y)}
+                      onClick={() => toggleYear(y)}
+                      aria-pressed={active}
                       title={`${stats.papers[i]} papers in ${y}`}
                       className={`flex w-full items-center gap-2 rounded-sm px-1 py-px text-left text-xs transition-colors hover:bg-neutral-800 ${
                         active ? "bg-neutral-800" : ""
@@ -146,12 +161,12 @@ export default function FeaturePanel({
           <div className="mb-2 flex items-center justify-between">
             <h3 className="text-sm font-semibold text-neutral-300">
               Publications ({shownPapers.length}
-              {selectedYear ? ` in ${selectedYear}` : ""})
+              {filterLabel ? ` in ${filterLabel}` : ""})
             </h3>
-            {selectedYear && (
+            {selectedYears.size > 0 && (
               <button
                 type="button"
-                onClick={() => setSelectedYear(null)}
+                onClick={() => setSelectedYears(new Set())}
                 className="rounded px-2 py-0.5 text-xs text-amber-300 hover:bg-neutral-800"
               >
                 ✕ clear
@@ -159,7 +174,9 @@ export default function FeaturePanel({
             )}
           </div>
           {shownPapers.length === 0 ? (
-            <p className="text-xs text-neutral-500">No publications{selectedYear ? ` in ${selectedYear}` : ""}.</p>
+            <p className="text-xs text-neutral-500">
+              No publications{filterLabel ? ` in ${filterLabel}` : ""}.
+            </p>
           ) : (
             <ul className="space-y-2">
               {shownPapers.slice(0, 100).map((p, i) => (
