@@ -88,7 +88,7 @@ export default function SearchBox({
   };
 
   return (
-    <div ref={boxRef} className="absolute left-9 top-4 z-20 w-72 max-w-[80vw]">
+    <div ref={boxRef} className="absolute left-12 top-4 z-20 w-72 max-w-[80vw]">
       <input
         value={q}
         onChange={(e) => setQ(e.target.value)}
