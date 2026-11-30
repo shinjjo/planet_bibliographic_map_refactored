@@ -19,6 +19,9 @@ export async function GET(
 
   const sql = getSql();
   try {
+    const meta = await sql<{ name: string; feature_type: string | null }[]>`
+      SELECT name, feature_type FROM features
+      WHERE target = ${planet} AND id = ${id} LIMIT 1`;
     const rows = await sql<{ period: string; metric: string; value: number }[]>`
       SELECT period, metric, value
       FROM stats
@@ -40,6 +43,8 @@ export async function GET(
     }
     const years = [...byYear.keys()].sort();
     return NextResponse.json({
+      name: meta[0]?.name ?? null,
+      feature_type: meta[0]?.feature_type ?? null,
       years,
       papers: years.map((y) => byYear.get(y)!.papers),
       citations: years.map((y) => byYear.get(y)!.citations),

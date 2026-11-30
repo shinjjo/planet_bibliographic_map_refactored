@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { PLANETS, PLANET_KEYS, isPlanetKey } from "@/lib/planets";
@@ -39,7 +40,9 @@ export default async function PlanetPage({
         </nav>
       </header>
       <main className="relative flex-1">
-        <PlanetMap config={config} />
+        <Suspense fallback={<div className="absolute inset-0 bg-neutral-900" />}>
+          <PlanetMap config={config} />
+        </Suspense>
       </main>
     </div>
   );

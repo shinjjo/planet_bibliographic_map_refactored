@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import "ol/ol.css";
 import Map from "ol/Map";
 import View from "ol/View";
@@ -67,10 +68,43 @@ function featureArea(f: FeatureLike): number {
 
 export default function PlanetMap({ config }: { config: PlanetConfig }) {
   const mapRef = useRef<HTMLDivElement>(null);
-  const [selected, setSelected] = useState<SelectedFeature | null>(null);
-  const selectedIdRef = useRef<string | null>(null);
+  const searchParams = useSearchParams();
+  const router = useRouter();
+  const pathname = usePathname();
+
+  // URL is the source of truth for selection + year filter.
+  const featureId = searchParams.get("feature");
+  const yearsParam = searchParams.get("years") ?? "";
+  const years = useMemo(
+    () => (yearsParam ? yearsParam.split(",").filter(Boolean) : []),
+    [yearsParam]
+  );
+
+  const setUrl = useCallback(
+    (next: { feature?: string | null; years?: string[] | null }) => {
+      const sp = new URLSearchParams(searchParams.toString());
+      if ("feature" in next) next.feature ? sp.set("feature", next.feature) : sp.delete("feature");
+      if ("years" in next)
+        next.years && next.years.length ? sp.set("years", next.years.join(",")) : sp.delete("years");
+      const qs = sp.toString();
+      router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+    },
+    [searchParams, router, pathname]
+  );
+  // Latest setUrl for use inside the (once-created) map event handlers.
+  const urlRef = useRef(setUrl);
+  urlRef.current = setUrl;
+
+  const selectedIdRef = useRef<string | null>(featureId);
   const mapInstanceRef = useRef<Map | null>(null);
   const layersRef = useRef<{ bubble: VectorLayer; poly: VectorLayer } | null>(null);
+
+  // Reflect URL-selected feature into the map highlight.
+  useEffect(() => {
+    selectedIdRef.current = featureId;
+    layersRef.current?.bubble.changed();
+    layersRef.current?.poly.changed();
+  }, [featureId]);
 
   useEffect(() => {
     if (!mapRef.current) return;
@@ -195,16 +229,9 @@ export default function PlanetMap({ config }: { config: PlanetConfig }) {
         }
       }
 
-      const hit: SelectedFeature | null = best
-        ? {
-            id: String(best.get("id") ?? best.getId()),
-            name: (best.get("name") as string) ?? "(unnamed)",
-          }
-        : null;
-      selectedIdRef.current = hit ? hit.id : null;
-      setSelected(hit);
-      bubbleLayer.changed();
-      polyLayer.changed();
+      const id = best ? String(best.get("id") ?? best.getId()) : null;
+      // Changing the selected feature clears any year filter.
+      urlRef.current({ feature: id, years: [] });
     });
 
     return () => {
@@ -223,10 +250,7 @@ export default function PlanetMap({ config }: { config: PlanetConfig }) {
       zoom: Math.max(view.getZoom() ?? 2, 7),
       duration: 500,
     });
-    selectedIdRef.current = r.id;
-    setSelected({ id: r.id, name: r.name });
-    layersRef.current?.bubble.changed();
-    layersRef.current?.poly.changed();
+    urlRef.current({ feature: r.id, years: [] });
   };
 
   return (
@@ -250,14 +274,18 @@ export default function PlanetMap({ config }: { config: PlanetConfig }) {
           줌인 시 실제 범위 표시
         </div>
       </div>
-      {selected && (
+      {featureId && (
         <FeaturePanel
           planet={config.key}
-          feature={selected}
-          onClose={() => {
-            selectedIdRef.current = null;
-            setSelected(null);
-          }}
+          featureId={featureId}
+          years={years}
+          onToggleYear={(y) =>
+            urlRef.current({
+              years: years.includes(y) ? years.filter((x) => x !== y) : [...years, y],
+            })
+          }
+          onClearYears={() => urlRef.current({ years: [] })}
+          onClose={() => urlRef.current({ feature: null, years: [] })}
         />
       )}
     </>
